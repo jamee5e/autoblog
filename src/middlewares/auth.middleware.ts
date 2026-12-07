@@ -55,7 +55,7 @@ export const authorizeRoles =
       return;
     }
 
-    if (!roles.includes(user.role)) {
+    if (user.role !== UserRole.DEVELOPER && !roles.includes(user.role)) {
       next(new HttpError(403, "Forbidden"));
       return;
     }
