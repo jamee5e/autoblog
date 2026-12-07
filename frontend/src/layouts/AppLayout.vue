@@ -42,11 +42,11 @@ const logout = async () => {
         <RouterLink to="/images">Images</RouterLink>
         <RouterLink to="/articles">Articles</RouterLink>
 
-        <span class="nav-section-label">Platform</span>
-        <RouterLink to="/websites">Websites</RouterLink>
-        <RouterLink to="/project-progress">Project Progress</RouterLink>
+        <span v-if="auth.isAdmin" class="nav-section-label">Platform</span>
+        <RouterLink v-if="auth.isDeveloper" to="/websites">Websites</RouterLink>
+        <RouterLink v-if="auth.isDeveloper" to="/project-progress">Project Progress</RouterLink>
         <RouterLink v-if="auth.isAdmin" to="/system-logs">System Logs</RouterLink>
-        <RouterLink to="/settings">Settings</RouterLink>
+        <RouterLink v-if="auth.isAdmin" to="/settings">Settings</RouterLink>
       </nav>
 
       <div class="sidebar-user">
