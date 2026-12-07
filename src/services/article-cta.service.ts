@@ -1,11 +1,12 @@
 import { InternalLink } from "@prisma/client";
 import { z } from "zod";
+import { safeArticleHttpUrl } from "../utils/sanitize-article-html";
 
 export const articleCtaSchema = z.object({
   heading: z.string().trim().min(1).max(180),
   description: z.string().trim().min(1).max(500),
   buttonText: z.string().trim().min(1).max(100),
-  url: z.string().trim().url().max(2000),
+  url: z.string().trim().url().max(2000).refine((url) => safeArticleHttpUrl(url) !== null),
   internalLinkId: z.string().min(1)
 });
 

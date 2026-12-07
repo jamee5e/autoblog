@@ -339,6 +339,7 @@ export interface ArticlePreview {
   status: string;
   wordpressPostId: string | null;
   wordpressUrl: string | null;
+  wordpressDraftPending: boolean;
   publishedAt: string | null;
   createdAt: string;
   internalLinks: ArticleInternalLink[];

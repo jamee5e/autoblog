@@ -11,6 +11,7 @@ import { qualityReviewSchema, runQualityAgent } from "../ai/quality.agent";
 import { runWriterAgent } from "../ai/writer.agent";
 import { prisma } from "../config/database";
 import { HttpError } from "../errors/http.error";
+import { assertArticleContentEditable, editableArticleWhere } from "./article-content-state";
 import { createSystemLog } from "./system-log.service";
 import { resolveArticleCta } from "./article-cta.service";
 import { autoAssignArticleImages } from "./image-asset.service";
@@ -48,6 +49,7 @@ const getArticleForQuality = async (companyId: string, articleId: string) => {
   if (!article) {
     throw new HttpError(404, "Article not found");
   }
+  assertArticleContentEditable(article);
 
   return article;
 };
@@ -69,32 +71,35 @@ export const reviewArticleQuality = async (input: {
   const brandProfile = article.website.brandProfiles[0];
   const model = getGeminiQualityModel();
 
-  await prisma.aIRun.updateMany({
-    where: {
-      articleId: article.id,
-      agentType: AIAgentType.QUALITY,
-      status: AIRunStatus.RUNNING
-    },
-    data: {
-      status: AIRunStatus.FAILED,
-      errorMessage: "Superseded by a new quality run",
-      completedAt: new Date()
-    }
-  });
+  const aiRun = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.article.updateMany({
+      where: { id: article.id, status: article.status, wordpressDraftPending: false },
+      data: { status: ArticleStatus.CHECKING }
+    });
+    if (claimed.count !== 1) throw new HttpError(409, "Article changed. Reload it and retry.");
 
-  const aiRun = await prisma.aIRun.create({
-    data: {
-      articleId: article.id,
-      provider: AIRunProvider.GEMINI,
-      agentType: AIAgentType.QUALITY,
-      model,
-      status: AIRunStatus.RUNNING
-    }
-  });
+    await tx.aIRun.updateMany({
+      where: {
+        articleId: article.id,
+        agentType: AIAgentType.QUALITY,
+        status: AIRunStatus.RUNNING
+      },
+      data: {
+        status: AIRunStatus.FAILED,
+        errorMessage: "Superseded by a new quality run",
+        completedAt: new Date()
+      }
+    });
 
-  await prisma.article.update({
-    where: { id: article.id },
-    data: { status: ArticleStatus.CHECKING }
+    return tx.aIRun.create({
+      data: {
+        articleId: article.id,
+        provider: AIRunProvider.GEMINI,
+        agentType: AIAgentType.QUALITY,
+        model,
+        status: AIRunStatus.RUNNING
+      }
+    });
   });
 
   try {
@@ -129,7 +134,7 @@ export const reviewArticleQuality = async (input: {
 
     await prisma.$transaction([
       prisma.article.update({
-        where: { id: article.id },
+        where: editableArticleWhere(article.id),
         data: {
           qualityData: toJsonValue(result.review),
           qualityScore: result.review.qualityScore,
@@ -231,8 +236,8 @@ export const reviewArticleQuality = async (input: {
       error instanceof HttpError ? error.message : "Gemini quality review failed";
 
     await prisma.$transaction([
-      prisma.article.update({
-        where: { id: article.id },
+      prisma.article.updateMany({
+        where: editableArticleWhere(article.id),
         data: { status: ArticleStatus.DRAFT }
       }),
       prisma.aIRun.update({
@@ -292,32 +297,35 @@ export const reviseArticleFromQuality = async (input: {
   const brandProfile = article.website.brandProfiles[0];
   const model = getGeminiWriterModel();
 
-  await prisma.aIRun.updateMany({
-    where: {
-      articleId: article.id,
-      agentType: AIAgentType.WRITER,
-      status: AIRunStatus.RUNNING
-    },
-    data: {
-      status: AIRunStatus.FAILED,
-      errorMessage: "Superseded by a new revision run",
-      completedAt: new Date()
-    }
-  });
+  const aiRun = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.article.updateMany({
+      where: { id: article.id, status: article.status, wordpressDraftPending: false },
+      data: { status: ArticleStatus.REVISION }
+    });
+    if (claimed.count !== 1) throw new HttpError(409, "Article changed. Reload it and retry.");
 
-  const aiRun = await prisma.aIRun.create({
-    data: {
-      articleId: article.id,
-      provider: AIRunProvider.GEMINI,
-      agentType: AIAgentType.WRITER,
-      model,
-      status: AIRunStatus.RUNNING
-    }
-  });
+    await tx.aIRun.updateMany({
+      where: {
+        articleId: article.id,
+        agentType: AIAgentType.WRITER,
+        status: AIRunStatus.RUNNING
+      },
+      data: {
+        status: AIRunStatus.FAILED,
+        errorMessage: "Superseded by a new revision run",
+        completedAt: new Date()
+      }
+    });
 
-  await prisma.article.update({
-    where: { id: article.id },
-    data: { status: ArticleStatus.REVISION }
+    return tx.aIRun.create({
+      data: {
+        articleId: article.id,
+        provider: AIRunProvider.GEMINI,
+        agentType: AIAgentType.WRITER,
+        model,
+        status: AIRunStatus.RUNNING
+      }
+    });
   });
 
   try {
@@ -376,7 +384,7 @@ export const reviseArticleFromQuality = async (input: {
 
     await prisma.$transaction([
       prisma.article.update({
-        where: { id: article.id },
+        where: editableArticleWhere(article.id),
         data: {
           title: result.draft.title,
           slug: result.draft.slug,
@@ -455,8 +463,8 @@ export const reviseArticleFromQuality = async (input: {
       error instanceof HttpError ? error.message : "Gemini writer revision failed";
 
     await prisma.$transaction([
-      prisma.article.update({
-        where: { id: article.id },
+      prisma.article.updateMany({
+        where: editableArticleWhere(article.id),
         data: { status: ArticleStatus.REVISION }
       }),
       prisma.aIRun.update({

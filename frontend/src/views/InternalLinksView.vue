@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeHttpUrl } from "@/utils/safe-url";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { api, getApiErrorMessage } from "@/services/api";
@@ -508,7 +509,7 @@ onMounted(loadData);
                 <td class="internal-page-cell">
                   <strong>{{ link.pageTitle }}</strong>
                   <a
-                    :href="link.url"
+                    :href="safeHttpUrl(link.url)"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="table-subtitle internal-link-url"

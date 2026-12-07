@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeHttpUrl } from "@/utils/safe-url";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import AppLayout from "@/layouts/AppLayout.vue";
@@ -145,17 +146,14 @@ const publishWordPress = async () => {
   if (
     !article.value?.wordpressPostId ||
     publishingWordPress.value ||
-    article.value.status !== "READY" ||
+    !["READY", "PUBLISHING"].includes(article.value.status) ||
     !auth.isAdmin
   ) {
     return;
   }
 
-  const confirmed = window.confirm(
-    "Publish this article to the live WordPress website now?"
-  );
-
-  if (!confirmed) return;
+  const reconciling = article.value.status === "PUBLISHING";
+  if (!reconciling && !window.confirm("Publish this article to the live WordPress website now?")) return;
 
   publishingWordPress.value = true;
   errorMessage.value = "";
@@ -163,7 +161,9 @@ const publishWordPress = async () => {
 
   try {
     await api.post(`/articles/${route.params.id}/publish`);
-    successMessage.value = "Article published to WordPress successfully.";
+    successMessage.value = reconciling
+      ? "WordPress publication confirmed."
+      : "Article published to WordPress successfully.";
     await loadArticle();
   } catch (error) {
     errorMessage.value = getApiErrorMessage(error, "Unable to publish article to WordPress.");
@@ -386,7 +386,7 @@ onMounted(loadArticle);
             <h2>{{ article.ctaData.heading }}</h2>
             <p>{{ article.ctaData.description }}</p>
             <a
-              :href="article.ctaData.url"
+              :href="safeHttpUrl(article.ctaData.url)"
               target="_blank"
               rel="noopener noreferrer"
               class="blog-final-cta-button"
@@ -439,7 +439,7 @@ onMounted(loadArticle);
           <input v-model="imageSearch" placeholder="Search title or keywords" />
           <div class="article-image-grid" style="max-height: 420px; overflow: auto">
             <button v-for="candidate in filteredCandidates" :key="candidate.id" class="article-image-card" :disabled="selectingImages" @click="chooseImage(candidate.id)">
-              <img :src="candidate.sourceUrl" :alt="candidate.altText || candidate.title" loading="lazy" />
+              <img :src="safeHttpUrl(candidate.sourceUrl)" :alt="candidate.altText || candidate.title" loading="lazy" />
               <span>{{ candidate.title }}</span>
             </button>
           </div>
@@ -464,7 +464,7 @@ onMounted(loadArticle);
             class="article-image-card"
           >
             <img
-              :src="item.imageAsset.sourceUrl"
+              :src="safeHttpUrl(item.imageAsset.sourceUrl)"
               :alt="item.altText || item.imageAsset.altText || item.imageAsset.title"
               loading="lazy"
             />
@@ -523,7 +523,7 @@ onMounted(loadArticle);
             v-for="item in article.internalLinks"
             :key="item.id"
             class="article-internal-link-item"
-            :href="item.internalLink.url"
+            :href="safeHttpUrl(item.internalLink.url)"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -676,13 +676,14 @@ onMounted(loadArticle);
             <span class="meta-label">WORDPRESS DRAFT</span>
             <strong>Post ID {{ article.wordpressPostId }}</strong>
             <small>
-              {{ article.status === "PUBLISHED" ? "Published" : "Draft saved in WordPress" }}
+              {{ article.status === "PUBLISHED" ? "Published" : article.status === "PUBLISHING"
+                ? "Publication awaiting confirmation" : "Draft saved in WordPress" }}
             </small>
           </div>
           <a
             v-if="article.wordpressUrl"
             class="secondary-button"
-            :href="article.wordpressUrl"
+            :href="safeHttpUrl(article.wordpressUrl)"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -695,7 +696,8 @@ onMounted(loadArticle);
           <button
             class="secondary-button"
             type="button"
-            :disabled="checking || !article.content || article.status === 'PUBLISHED'"
+            :disabled="checking || !article.content || article.wordpressDraftPending ||
+              article.status === 'PUBLISHING' || article.status === 'PUBLISHED'"
             @click="runQualityReview"
           >
             {{ article.qualityData ? "Run Review Again" : "Review" }}
@@ -705,7 +707,7 @@ onMounted(loadArticle);
             class="outline-button"
             type="button"
             :disabled="
-              savingWordPressDraft ||
+              savingWordPressDraft || publishingWordPress ||
               article.status !== 'READY'
             "
             @click="saveWordPressDraft"
@@ -713,9 +715,8 @@ onMounted(loadArticle);
             {{
               savingWordPressDraft
                 ? "Saving to WordPress..."
-                : article.wordpressPostId
-                  ? "Update WordPress Draft"
-                  : "Save WordPress Draft"
+                : article.wordpressDraftPending ? "Recover WordPress Draft"
+                  : article.wordpressPostId ? "Update WordPress Draft" : "Save WordPress Draft"
             }}
           </button>
 
@@ -723,19 +724,18 @@ onMounted(loadArticle);
             class="primary-button"
             type="button"
             :disabled="
-              publishingWordPress ||
+              publishingWordPress || savingWordPressDraft ||
               !auth.isAdmin ||
               !article.wordpressPostId ||
-              article.status !== 'READY'
+              !['READY', 'PUBLISHING'].includes(article.status)
             "
             @click="publishWordPress"
           >
             {{
               publishingWordPress
                 ? "Publishing..."
-                : article.status === "PUBLISHED"
-                  ? "Published"
-                  : "Publish to WordPress"
+                : article.status === "PUBLISHED" ? "Published"
+                  : article.status === "PUBLISHING" ? "Reconcile WordPress Status" : "Publish to WordPress"
             }}
           </button>
         </div>

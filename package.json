@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "KSD Auto Blog backend service",
   "main": "dist/index.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
@@ -33,6 +36,7 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.12.1",
+    "sanitize-html": "^2.18.2",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -41,6 +45,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
     "@types/node": "^26.6.4",
+    "@types/sanitize-html": "^2.16.2",
     "@types/supertest": "^6.0.3",
     "prisma": "^6.16.3",
     "supertest": "^7.1.4",

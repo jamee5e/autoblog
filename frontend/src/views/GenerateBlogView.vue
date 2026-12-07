@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeHttpUrl } from "@/utils/safe-url";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { api, getApiErrorMessage } from "@/services/api";
@@ -1118,7 +1119,7 @@ onBeforeUnmount(() => {
             <a
               v-if="job.article?.wordpressUrl"
               class="secondary-button"
-              :href="job.article.wordpressUrl"
+              :href="safeHttpUrl(job.article.wordpressUrl)"
               target="_blank"
               rel="noopener noreferrer"
             >

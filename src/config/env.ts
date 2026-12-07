@@ -6,6 +6,7 @@ dotenv.config();
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
+  SCHEDULER_ENABLED: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
   DATABASE_URL: z.url(),
   JWT_SECRET: z.string().min(16),
   JWT_EXPIRES_IN: z.string().default("12h"),

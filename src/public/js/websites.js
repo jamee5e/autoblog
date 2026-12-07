@@ -1,5 +1,6 @@
 import { bindLogout, getCurrentUser, requireAuth } from "./auth.js";
 import { apiRequest } from "./api.js";
+import { renderWebsiteRows } from "./table-rows.js";
 
 const websitesBody = document.getElementById("websitesBody");
 const websiteForm = document.getElementById("websiteForm");
@@ -49,34 +50,9 @@ const fillEditForm = (website) => {
   passwordHelper.textContent = "Leave blank to keep existing credential.";
 };
 
-const renderWebsites = (websites) => {
-  websitesBody.innerHTML = "";
-
-  if (websites.length === 0) {
-    websitesBody.innerHTML = `<tr><td colspan="6">No websites yet.</td></tr>`;
-    return;
-  }
-
-  websites.forEach((website) => {
-    const row = document.createElement("tr");
-    row.innerHTML = `
-      <td>${website.name}</td>
-      <td>${website.wordpressUrl}</td>
-      <td><span class="status-pill">${website.status}</span></td>
-      <td>${new Date(website.createdAt).toLocaleString()}</td>
-      <td class="actions">
-        <button type="button" data-action="edit" data-id="${website.id}" class="secondary">Edit</button>
-        <button type="button" data-action="connection" data-id="${website.id}">Test Connection</button>
-        <button type="button" data-action="draft" data-id="${website.id}">Create Test Draft</button>
-      </td>
-    `;
-    websitesBody.appendChild(row);
-  });
-};
-
 const loadWebsites = async () => {
   const response = await apiRequest("/api/websites");
-  renderWebsites(response.data);
+  renderWebsiteRows(websitesBody, response.data);
   return response.data;
 };
 

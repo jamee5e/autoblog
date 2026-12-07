@@ -25,11 +25,12 @@ const init = async () => {
   }
 
   try {
-    const response = await apiRequest(`/api/articles/${articleId}`);
+    const response = await apiRequest(`/api/articles/${encodeURIComponent(articleId)}`);
     const article = response.data;
     titleField.textContent = article.title || "(Untitled)";
     metaDescriptionField.textContent = article.metaDescription || "-";
     seoScoreField.textContent = article.seoScore ?? "-";
+    // The article detail API returns allowlisted HTML for both preview clients.
     contentField.innerHTML = article.content || "<p>No content available.</p>";
     statusField.textContent = article.status;
   } catch (error) {

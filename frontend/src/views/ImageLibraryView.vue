@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeHttpUrl } from "@/utils/safe-url";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { api, getApiErrorMessage } from "@/services/api";
@@ -284,7 +285,7 @@ onMounted(loadData);
         <template v-if="selectedImage">
           <img
             class="image-editor-preview"
-            :src="selectedImage.sourceUrl"
+            :src="safeHttpUrl(selectedImage.sourceUrl)"
             :alt="selectedImage.altText || selectedImage.title"
           />
 
@@ -434,7 +435,7 @@ onMounted(loadData);
               @click="editImage(image)"
             >
               <img
-                :src="image.sourceUrl"
+                :src="safeHttpUrl(image.sourceUrl)"
                 :alt="image.altText || image.title"
                 loading="lazy"
               />

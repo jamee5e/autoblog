@@ -104,4 +104,24 @@ describe("system log redaction", () => {
     expect(response.body.data[1]).toMatchObject({ id: "log-2", metadata: null });
     expect(prismaMock.systemLog.create).not.toHaveBeenCalled();
   });
+
+  it.each([["DEVELOPER", 200], ["EDITOR", 403], [null, 401]] as const)(
+    "enforces System Logs access for %s",
+    async (role, expectedStatus) => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: "user-1", companyId: "company-1", role, active: true, authVersion: 0
+      });
+      prismaMock.systemLog.findMany.mockResolvedValue([{ ...legacyLog, id: "log-1", createdAt: new Date() }]);
+
+      const { app } = await import("../app.js");
+      const call = request(app).get("/api/system-logs");
+      if (role) call.set("Authorization", "Bearer " + createAccessToken("user-1", 0));
+      const response = await call.expect(expectedStatus);
+      if (expectedStatus === 200) {
+        expectRedactedLog(response.body.data[0]);
+      } else {
+        expect(prismaMock.systemLog.findMany).not.toHaveBeenCalled();
+      }
+    }
+  );
 });

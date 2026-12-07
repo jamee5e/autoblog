@@ -15,6 +15,8 @@ import {
   saveArticleToWordPressDraft
 } from "../services/publication.service";
 import { writeArticleDraft } from "../services/writer.service";
+import { parseArticleCta } from "../services/article-cta.service";
+import { safeArticleHttpUrl, sanitizeArticleHtml } from "../utils/sanitize-article-html";
 
 const articleIdSchema = z.string().min(1);
 
@@ -290,6 +292,7 @@ export const getArticlePreview = async (req: Request, res: Response): Promise<vo
       content: true,
       status: true,
       wordpressPostId: true,
+      wordpressDraftPending: true,
       wordpressUrl: true,
       publishedAt: true,
       createdAt: true,
@@ -385,21 +388,22 @@ export const getArticlePreview = async (req: Request, res: Response): Promise<vo
       slug: article.slug,
       excerpt: article.excerpt,
       metaDescription: article.metaDescription,
-      ctaData: article.ctaData,
+      ctaData: parseArticleCta(article.ctaData),
       contentFormat: article.contentFormat,
       targetWordMin: article.targetWordMin,
       targetWordMax: article.targetWordMax,
       suggestedSections: article.suggestedSections,
       seoScore: article.seoScore,
-      content: article.content,
+      content: article.content === null ? null : sanitizeArticleHtml(article.content),
       status: article.status,
       wordpressPostId: article.wordpressPostId,
-      wordpressUrl: article.wordpressUrl,
+      wordpressUrl: safeArticleHttpUrl(article.wordpressUrl),
       publishedAt: article.publishedAt,
+      wordpressDraftPending: article.wordpressDraftPending,
       createdAt: article.createdAt,
       website: article.website.name,
       images: article.images,
-      internalLinks: article.internalLinks,
+      internalLinks: article.internalLinks.filter(({ internalLink }) => safeArticleHttpUrl(internalLink.url) !== null),
       researchRun: latestResearchRun,
       writerRun: latestWriterRun,
       qualityRun: latestQualityRun

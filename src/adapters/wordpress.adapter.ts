@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createSystemLog } from "../services/system-log.service";
 import { getWebsiteWordPressCredentials } from "../services/website.service";
 import { HttpError } from "../errors/http.error";
+import { sanitizeArticleHtml } from "../utils/sanitize-article-html";
 
 export interface WordPressArticleInput {
   title: string;
@@ -80,6 +81,7 @@ const requestWordPress = async <T>(params: {
   method?: "GET" | "POST";
   body?: unknown;
   customHeaders?: Record<string, string>;
+  timeoutMs?: number;
 }): Promise<T> => {
   const credentials = await getWebsiteWordPressCredentials(params.websiteId);
   const authHeader = buildAuthHeader(credentials.username, credentials.applicationPassword);
@@ -92,7 +94,8 @@ const requestWordPress = async <T>(params: {
       ...(params.customHeaders ?? {}),
       ...(params.body ? { "Content-Type": "application/json" } : {})
     },
-    body: params.body ? JSON.stringify(params.body) : undefined
+    body: params.body ? JSON.stringify(params.body) : undefined,
+    signal: params.timeoutMs === undefined ? undefined : AbortSignal.timeout(params.timeoutMs)
   });
 
   if (!response.ok) {
@@ -159,10 +162,32 @@ const usersMeSchema = z.object({
 });
 
 const draftResponseSchema = z.object({
-  id: z.number(),
+  id: z.number().int().positive(),
   status: z.string(),
-  link: z.string().nullable().optional()
+  link: z.string().nullable().optional(),
+  slug: z.string().optional(),
+  date_gmt: z.string().nullable().optional()
 });
+
+const PUBLICATION_TIMEOUT_MS = 8_000;
+
+const articlePayload = (article: WordPressArticleInput) => ({
+  title: article.title,
+  content: sanitizeArticleHtml(article.content),
+  excerpt: article.excerpt === undefined ? undefined : sanitizeArticleHtml(article.excerpt),
+  slug: article.slug,
+  featured_media: article.featuredMediaId
+});
+
+export type WordPressPost = z.infer<typeof draftResponseSchema>;
+
+const parseExistingPost = (value: unknown, postId: string): WordPressPost => {
+  const post = draftResponseSchema.parse(value);
+  if (String(post.id) !== postId) {
+    throw new HttpError(502, "WordPress returned an unexpected post");
+  }
+  return post;
+};
 
 const wordpressContentItemSchema = z.object({
   id: z.number(),
@@ -199,6 +224,27 @@ const wordpressMediaItemSchema = z.object({
 const wordpressMediaListSchema = z.array(wordpressMediaItemSchema);
 
 export const wordpressAdapter = {
+  async getPost(websiteId: string, postId: string): Promise<WordPressPost> {
+    return parseExistingPost(await requestWordPress({
+      websiteId,
+      endpoint: "/posts/" + encodeURIComponent(postId) + "?context=edit",
+      timeoutMs: PUBLICATION_TIMEOUT_MS
+    }), postId);
+  },
+
+  async findDraftBySlug(websiteId: string, slug: string): Promise<WordPressPost | undefined> {
+    const result = await requestWordPress({
+      websiteId,
+      endpoint: "/posts?context=edit&status=draft&slug=" + encodeURIComponent(slug),
+      timeoutMs: PUBLICATION_TIMEOUT_MS
+    });
+    const posts = z.array(draftResponseSchema).parse(result);
+    if (posts.length > 1 || posts.some((post) => post.slug !== slug || post.status !== "draft")) {
+      throw new HttpError(409, "WordPress draft could not be identified uniquely");
+    }
+    return posts[0];
+  },
+
   async testConnection(websiteId: string): Promise<{ website: string }> {
     const context = { action: "testConnection", websiteId };
 
@@ -229,14 +275,9 @@ export const wordpressAdapter = {
         websiteId,
         endpoint: "/posts",
         method: "POST",
+        timeoutMs: PUBLICATION_TIMEOUT_MS,
         body: {
-          title: article.title,
-          content: article.content,
-          excerpt: article.excerpt,
-          slug: article.slug,
-          ...(article.featuredMediaId !== undefined
-            ? { featured_media: article.featuredMediaId }
-            : {}),
+          ...articlePayload(article),
           status: "draft"
         }
       });
@@ -259,17 +300,10 @@ export const wordpressAdapter = {
     try {
       await requestWordPress({
         websiteId,
-        endpoint: `/posts/${wordpressPostId}`,
+        endpoint: "/posts/" + encodeURIComponent(wordpressPostId),
         method: "POST",
-        body: {
-          title: article.title,
-          content: article.content,
-          excerpt: article.excerpt,
-          slug: article.slug,
-          ...(article.featuredMediaId !== undefined
-            ? { featured_media: article.featuredMediaId }
-            : {})
-        }
+        timeoutMs: PUBLICATION_TIMEOUT_MS,
+        body: articlePayload(article)
       });
     } catch (error) {
       await toErrorMetadata(error, context);
@@ -277,22 +311,14 @@ export const wordpressAdapter = {
     }
   },
 
-  async publishPost(websiteId: string, wordpressPostId: string): Promise<void> {
-    const context = { action: "publishPost", websiteId, wordpressPostId };
-
-    try {
-      await requestWordPress({
-        websiteId,
-        endpoint: `/posts/${wordpressPostId}`,
-        method: "POST",
-        body: {
-          status: "publish"
-        }
-      });
-    } catch (error) {
-      await toErrorMetadata(error, context);
-      throw new HttpError(502, "Unable to publish WordPress post");
-    }
+  async publishPost(websiteId: string, wordpressPostId: string, article: WordPressArticleInput): Promise<WordPressPost> {
+    return parseExistingPost(await requestWordPress({
+      websiteId,
+      endpoint: "/posts/" + encodeURIComponent(wordpressPostId),
+      method: "POST",
+      timeoutMs: PUBLICATION_TIMEOUT_MS,
+      body: { ...articlePayload(article), status: "publish" }
+    }), wordpressPostId);
   },
 
   async uploadMedia(websiteId: string, file: UploadMediaInput): Promise<{ id: number; sourceUrl?: string }> {

@@ -11,6 +11,7 @@ import { runResearchAgent } from "../ai/research.agent";
 import { getGeminiModel } from "../ai/gemini.client";
 import { prisma } from "../config/database";
 import { HttpError } from "../errors/http.error";
+import { assertArticleContentEditable, editableArticleWhere } from "./article-content-state";
 import { createSystemLog } from "./system-log.service";
 
 export interface CreateResearchInput {
@@ -72,36 +73,40 @@ const runResearchForArticle = async (params: {
   if (!article) {
     throw new HttpError(404, "Article not found");
   }
+  assertArticleContentEditable(article);
 
   const brandProfile = article.website.brandProfiles[0];
   const model = getGeminiModel();
 
-  await prisma.aIRun.updateMany({
-    where: {
-      articleId: article.id,
-      agentType: AIAgentType.RESEARCH,
-      status: AIRunStatus.RUNNING
-    },
-    data: {
-      status: AIRunStatus.FAILED,
-      errorMessage: "Superseded by a new research run",
-      completedAt: new Date()
-    }
-  });
+  const aiRun = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.article.updateMany({
+      where: { id: article.id, status: article.status, wordpressDraftPending: false },
+      data: { status: ArticleStatus.RESEARCHING }
+    });
+    if (claimed.count !== 1) throw new HttpError(409, "Article changed. Reload it and retry.");
 
-  const aiRun = await prisma.aIRun.create({
-    data: {
-      articleId: article.id,
-      provider: AIRunProvider.GEMINI,
-      agentType: AIAgentType.RESEARCH,
-      model,
-      status: AIRunStatus.RUNNING
-    }
-  });
+    await tx.aIRun.updateMany({
+      where: {
+        articleId: article.id,
+        agentType: AIAgentType.RESEARCH,
+        status: AIRunStatus.RUNNING
+      },
+      data: {
+        status: AIRunStatus.FAILED,
+        errorMessage: "Superseded by a new research run",
+        completedAt: new Date()
+      }
+    });
 
-  await prisma.article.update({
-    where: { id: article.id },
-    data: { status: ArticleStatus.RESEARCHING }
+    return tx.aIRun.create({
+      data: {
+        articleId: article.id,
+        provider: AIRunProvider.GEMINI,
+        agentType: AIAgentType.RESEARCH,
+        model,
+        status: AIRunStatus.RUNNING
+      }
+    });
   });
 
   try {
@@ -129,7 +134,7 @@ const runResearchForArticle = async (params: {
 
     await prisma.$transaction([
       prisma.article.update({
-        where: { id: article.id },
+        where: editableArticleWhere(article.id),
         data: {
           researchData: toJsonValue(result.research),
           status: ArticleStatus.DRAFT
@@ -172,8 +177,8 @@ const runResearchForArticle = async (params: {
     const wrappedError = toResearchHttpError(error, article.id);
 
     await prisma.$transaction([
-      prisma.article.update({
-        where: { id: article.id },
+      prisma.article.updateMany({
+        where: editableArticleWhere(article.id),
         data: { status: ArticleStatus.FAILED }
       }),
       prisma.aIRun.update({

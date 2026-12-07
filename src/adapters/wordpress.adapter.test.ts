@@ -101,6 +101,31 @@ describe("wordpress adapter error handling", () => {
     });
   });
 
+  it("sanitizes HTML and publishes the existing post in a single request", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 101, status: "publish", link: "https://example.com/blog/" })
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(wordpressAdapter.publishPost("website-1", "101", {
+      title: "Blog",
+      content: '<h2>Blog</h2><img src="https://example.com/photo.png" onerror="bad()"><script>bad()</script>',
+      excerpt: '<a href="javascript:bad()">Read more</a>'
+    })).resolves.toMatchObject({ id: 101, status: "publish" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/posts\/101$/);
+    expect(options.method).toBe("POST");
+    expect(JSON.parse(options.body)).toMatchObject({
+      content: '<h2>Blog</h2><img src="https://example.com/photo.png" />',
+      excerpt: "<a>Read more</a>",
+      status: "publish"
+    });
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+  });
+
   it("returns safe error when draft creation fails", async () => {
     vi.stubGlobal(
       "fetch",

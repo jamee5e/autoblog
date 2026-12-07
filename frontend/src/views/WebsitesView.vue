@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeHttpUrl } from "@/utils/safe-url";
 import { computed, onMounted, reactive, ref } from "vue";
 import AppLayout from "@/layouts/AppLayout.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
@@ -218,7 +219,7 @@ onMounted(loadWebsites);
             <div class="website-topline">
               <div>
                 <strong>{{ website.name }}</strong>
-                <a :href="website.wordpressUrl" target="_blank" rel="noreferrer">{{ website.wordpressUrl }}</a>
+                <a :href="safeHttpUrl(website.wordpressUrl)" target="_blank" rel="noreferrer">{{ website.wordpressUrl }}</a>
               </div>
               <StatusBadge :status="website.status" />
             </div>

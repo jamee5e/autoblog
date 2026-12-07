@@ -5,6 +5,10 @@ import { startScheduleWorker } from "./services/schedule.service";
 app.listen(env.PORT, () => {
   // Keep startup log simple for container logs.
   console.log(`API running on port ${env.PORT}`);
-  startScheduleWorker();
-  console.log("Schedule worker started");
+  if (env.SCHEDULER_ENABLED) {
+    startScheduleWorker();
+    console.log("Schedule worker enabled and started");
+  } else {
+    console.log("Schedule worker disabled (SCHEDULER_ENABLED=false)");
+  }
 });
