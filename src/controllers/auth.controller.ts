@@ -36,7 +36,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     where: { email: parsed.data.email }
   });
 
-  if (!user) {
+  if (!user || !user.active) {
     throw new HttpError(401, "Invalid email or password");
   }
 
