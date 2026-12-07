@@ -27,7 +27,7 @@ export const authenticateRequest = async (req: Request, _res: Response, next: Ne
       where: { id: payload.sub }
     });
 
-    if (!user) {
+    if (!user || !user.active) {
       throw new HttpError(401, "User not found for token");
     }
 
