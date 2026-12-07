@@ -12,9 +12,9 @@ import { UserRole } from "@prisma/client";
 
 export const websiteRouter = Router();
 
-websiteRouter.post("/", authorizeRoles(UserRole.ADMIN), createWebsite);
+websiteRouter.post("/", authorizeRoles(UserRole.DEVELOPER), createWebsite);
 websiteRouter.get("/", authorizeRoles(UserRole.ADMIN, UserRole.EDITOR), listWebsites);
-websiteRouter.get("/:id", authorizeRoles(UserRole.ADMIN, UserRole.EDITOR), getWebsiteById);
-websiteRouter.put("/:id", authorizeRoles(UserRole.ADMIN), updateWebsite);
-websiteRouter.post("/:id/test-connection", authorizeRoles(UserRole.ADMIN), testWordPressConnection);
-websiteRouter.post("/:id/test-draft", authorizeRoles(UserRole.ADMIN), createWordPressTestDraft);
+websiteRouter.get("/:id", authorizeRoles(UserRole.DEVELOPER), getWebsiteById);
+websiteRouter.put("/:id", authorizeRoles(UserRole.DEVELOPER), updateWebsite);
+websiteRouter.post("/:id/test-connection", authorizeRoles(UserRole.DEVELOPER), testWordPressConnection);
+websiteRouter.post("/:id/test-draft", authorizeRoles(UserRole.DEVELOPER), createWordPressTestDraft);
