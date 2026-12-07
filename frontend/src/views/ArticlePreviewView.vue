@@ -46,6 +46,16 @@ const chooseImage = async (imageAssetId: string) => {
   finally { selectingImages.value = false; }
 };
 
+const unlockImage = async (id: string) => {
+  selectingImages.value = true;
+  errorMessage.value = "";
+  try {
+    await api.patch(`/image-assets/articles/${route.params.id}/images/${id}/unlock`);
+    await loadArticle();
+    successMessage.value = "Image unlocked. Refresh Images may replace it.";
+  } catch (error) { errorMessage.value = getApiErrorMessage(error, "Unable to unlock image."); }
+  finally { selectingImages.value = false; }
+};
 const formatLabel = (format: ContentFormat) => {
   const labels: Record<ContentFormat, string> = {
     AUTO: "Auto",
@@ -463,6 +473,8 @@ onMounted(loadArticle);
                 {{ item.role === "FEATURED" ? "FEATURED IMAGE" : `INLINE ${item.sortOrder + 1}` }}
               </span>
               <strong>{{ item.imageAsset.title }}</strong>
+              <span v-if="item.manualLocked" class="status-badge success">Manual Locked</span>
+              <button v-if="item.manualLocked && article.status === 'READY'" class="outline-button" :disabled="selectingImages" @click="unlockImage(item.id)">Unlock</button>
               <button v-if="article.status === 'READY'" class="secondary-button" :disabled="selectingImages" @click="openImagePicker(item.role, item.sortOrder)">Change Image</button>
               <span>
                 {{ item.imageAsset.width || "?" }}×{{ item.imageAsset.height || "?" }}
