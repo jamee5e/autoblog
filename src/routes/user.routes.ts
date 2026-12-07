@@ -32,7 +32,13 @@ userRouter.patch("/:id", async (req, res) => {
   const id = String(req.params.id);
   if (id === actor.id) throw new HttpError(403, "Cannot modify your own account here");
   if (actor.role === UserRole.ADMIN && fields.role && fields.role !== UserRole.EDITOR) throw new HttpError(403, "Forbidden");
-  const result = await prisma.user.updateMany({ where: { id, companyId: actor.companyId, ...(actor.role === UserRole.ADMIN ? { role: UserRole.EDITOR } : {}) }, data: { ...fields, ...(password ? { passwordHash: await bcrypt.hash(password, 12) } : {}) } });
+  const passwordUpdate = password
+    ? { passwordHash: await bcrypt.hash(password, 12), authVersion: { increment: 1 } }
+    : {};
+  const result = await prisma.user.updateMany({
+    where: { id, companyId: actor.companyId, ...(actor.role === UserRole.ADMIN ? { role: UserRole.EDITOR } : {}) },
+    data: { ...fields, ...passwordUpdate }
+  });
   if (!result.count) throw new HttpError(404, "Manageable user not found");
   res.json({ success: true });
 });

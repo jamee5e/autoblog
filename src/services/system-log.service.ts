@@ -1,6 +1,6 @@
 import { Prisma, SystemLogLevel } from "@prisma/client";
 import { prisma } from "../config/database";
-import { sanitizeMetadata } from "../utils/sanitize-metadata";
+import { redactLogText, sanitizeMetadata } from "../utils/sanitize-metadata";
 
 const toPrismaJsonValue = (value: unknown): Prisma.InputJsonValue => {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -14,13 +14,15 @@ export const createSystemLog = async (params: {
 }): Promise<void> => {
   await prisma.systemLog.create({
     data: {
-      module: params.module,
+      module: redactLogText(params.module),
       level: params.level,
-      message: params.message,
+      message: redactLogText(params.message),
       metadata:
         params.metadata === undefined
           ? undefined
-          : toPrismaJsonValue(sanitizeMetadata(params.metadata))
+          : params.metadata === null
+            ? Prisma.JsonNull
+            : toPrismaJsonValue(sanitizeMetadata(params.metadata))
     }
   });
 };

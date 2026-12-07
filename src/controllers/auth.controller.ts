@@ -46,7 +46,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     throw new HttpError(401, "Invalid email or password");
   }
 
-  const accessToken = createAccessToken(user.id);
+  const accessToken = createAccessToken(user.id, user.authVersion);
 
   res.status(200).json({
     success: true,

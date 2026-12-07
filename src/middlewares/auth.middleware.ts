@@ -31,6 +31,10 @@ export const authenticateRequest = async (req: Request, _res: Response, next: Ne
       throw new HttpError(401, "User not found for token");
     }
 
+    if (payload.authVersion !== user.authVersion) {
+      throw new HttpError(401, "Invalid access token");
+    }
+
     req.authUser = {
       id: user.id,
       companyId: user.companyId,

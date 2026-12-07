@@ -48,6 +48,7 @@ async function seed() {
       companyId: company.id,
       name: existingAdmin.name || "KSD Admin",
       passwordHash,
+      authVersion: { increment: 1 },
       role: "ADMIN"
     }
   });
