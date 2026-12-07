@@ -798,3 +798,25 @@ export const getFeaturedWordPressMediaId = (
 ) =>
   images.find((item) => item.role === ArticleImageRole.FEATURED)
     ?.imageAsset.wordpressMediaId;
+
+export const manualAssignArticleImage = async (companyId: string, articleId: string, imageAssetId: string, role: ArticleImageRole, sortOrder: number) => {
+  return prisma.$transaction(async (tx) => {
+    const article = await tx.article.findFirst({ where: { id: articleId, website: { companyId } } });
+    if (!article) throw new HttpError(404, "Article not found");
+    if (article.status !== "READY") throw new HttpError(409, "Only ready articles can be edited");
+    const asset = await tx.imageAsset.findFirst({ where: { id: imageAssetId, websiteId: article.websiteId, active: true } });
+    if (!asset) throw new HttpError(404, "Active image not found for this website");
+    const slot = { articleId, role, sortOrder: role === ArticleImageRole.FEATURED ? 0 : sortOrder };
+    const existing = await tx.articleImage.findFirst({ where: { articleId, imageAssetId } });
+    if (existing && (existing.role !== slot.role || existing.sortOrder !== slot.sortOrder)) throw new HttpError(409, "Image already used in another slot");
+    await tx.articleImage.deleteMany({ where: slot });
+    const result = await tx.articleImage.create({ data: { ...slot, imageAssetId, altText: asset.altText || asset.title } });
+    if (!existing) await tx.imageAsset.update({ where: { id: imageAssetId }, data: { useCount: { increment: 1 }, lastUsedAt: new Date() } });
+    return result;
+  });
+};
+export const listArticleImageCandidates = async (companyId: string, articleId: string) => {
+  const article = await prisma.article.findFirst({ where: { id: articleId, website: { companyId } } });
+  if (!article) throw new HttpError(404, "Article not found");
+  return prisma.imageAsset.findMany({ where: { websiteId: article.websiteId, active: true }, orderBy: [{ priority: "desc" }, { title: "asc" }] });
+};
