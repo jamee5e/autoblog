@@ -2,6 +2,8 @@ import { Router } from "express";
 import { UserRole } from "@prisma/client";
 import {
   autoSelectImagesForArticle,
+  getArticleImageCandidates,
+  setArticleImage,
   getImageAssets,
   syncImageAssets,
   updateImageAssetItem
@@ -33,3 +35,6 @@ imageAssetRouter.post(
   authorizeRoles(UserRole.ADMIN, UserRole.EDITOR),
   autoSelectImagesForArticle
 );
+
+imageAssetRouter.get("/articles/:articleId/candidates", authorizeRoles(UserRole.ADMIN, UserRole.EDITOR), getArticleImageCandidates);
+imageAssetRouter.put("/articles/:articleId/selection", authorizeRoles(UserRole.ADMIN, UserRole.EDITOR), setArticleImage);
