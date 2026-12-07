@@ -25,10 +25,10 @@ const router = createRouter({
     { path: "/images", name: "images", component: ImageLibraryView },
     { path: "/articles", name: "articles", component: ArticlesView },
     { path: "/articles/:id", name: "article-preview", component: ArticlePreviewView },
-    { path: "/websites", name: "websites", component: WebsitesView },
-    { path: "/project-progress", name: "project-progress", component: ProjectProgressView },
+    { path: "/websites", name: "websites", component: WebsitesView, meta: { developerOnly: true } },
+    { path: "/project-progress", name: "project-progress", component: ProjectProgressView, meta: { developerOnly: true } },
     { path: "/system-logs", name: "system-logs", component: SystemLogsView, meta: { adminOnly: true } },
-    { path: "/settings", name: "settings", component: SettingsView }
+    { path: "/settings", name: "settings", component: SettingsView, meta: { adminOnly: true } }
   ]
 });
 
@@ -46,10 +46,12 @@ router.beforeEach(async (to) => {
     return { name: "login", query: { redirect: to.fullPath } };
   }
 
-  if (!auth.user) {
+  if (!auth.user || to.meta.developerOnly || to.meta.adminOnly) {
     const valid = await auth.hydrate();
     if (!valid) return { name: "login" };
   }
+
+  if (to.meta.developerOnly && !auth.isDeveloper) return { name: "dashboard" };
 
   if (to.meta.adminOnly && !auth.isAdmin) {
     return { name: "dashboard" };
