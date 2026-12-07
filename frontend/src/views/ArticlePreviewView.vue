@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import AppLayout from "@/layouts/AppLayout.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { api, getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
-import type { ArticlePreview, ContentFormat } from "@/types";
+import type { ArticlePreview, ContentFormat, ImageAsset } from "@/types";
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -18,6 +18,33 @@ const revising = ref(false);
 const savingWordPressDraft = ref(false);
 const publishingWordPress = ref(false);
 const selectingImages = ref(false);
+const imageCandidates = ref<ImageAsset[]>([]);
+const imageSearch = ref("");
+const imageSlot = ref<{ role: "FEATURED" | "INLINE"; sortOrder: number } | null>(null);
+const filteredCandidates = computed(() => imageCandidates.value.filter(item => [item.title, ...item.keywords].join(" ").toLowerCase().includes(imageSearch.value.toLowerCase())));
+const openImagePicker = async (role: "FEATURED" | "INLINE", sortOrder: number) => {
+  selectingImages.value = true;
+  errorMessage.value = "";
+  try {
+    const { data } = await api.get(`/image-assets/articles/${route.params.id}/candidates`);
+    imageCandidates.value = data.data;
+    imageSearch.value = "";
+    imageSlot.value = { role, sortOrder };
+  } catch (error) { errorMessage.value = getApiErrorMessage(error, "Unable to load images."); }
+  finally { selectingImages.value = false; }
+};
+const chooseImage = async (imageAssetId: string) => {
+  if (!imageSlot.value || selectingImages.value) return;
+  selectingImages.value = true;
+  errorMessage.value = "";
+  try {
+    await api.put(`/image-assets/articles/${route.params.id}/selection`, { ...imageSlot.value, imageAssetId });
+    imageSlot.value = null;
+    await loadArticle();
+    successMessage.value = "Image selection saved.";
+  } catch (error) { errorMessage.value = getApiErrorMessage(error, "Unable to save image."); }
+  finally { selectingImages.value = false; }
+};
 
 const formatLabel = (format: ContentFormat) => {
   const labels: Record<ContentFormat, string> = {
@@ -394,6 +421,20 @@ onMounted(loadArticle);
           </div>
         </div>
 
+        <div v-if="article.status === 'READY'" class="button-row">
+          <button v-for="slot in 3" :key="slot" class="secondary-button" :disabled="selectingImages" @click="openImagePicker(slot === 1 ? 'FEATURED' : 'INLINE', Math.max(0, slot - 2))">{{ slot === 1 ? 'Choose Featured Image' : 'Choose Inline ' + (slot - 1) }}</button>
+        </div>
+        <section v-if="imageSlot" class="surface-card top-gap">
+          <div class="card-heading"><h3>Select image</h3><button class="secondary-button" :disabled="selectingImages" @click="imageSlot = null">Close</button></div>
+          <input v-model="imageSearch" placeholder="Search title or keywords" />
+          <div class="article-image-grid" style="max-height: 420px; overflow: auto">
+            <button v-for="candidate in filteredCandidates" :key="candidate.id" class="article-image-card" :disabled="selectingImages" @click="chooseImage(candidate.id)">
+              <img :src="candidate.sourceUrl" :alt="candidate.altText || candidate.title" loading="lazy" />
+              <span>{{ candidate.title }}</span>
+            </button>
+          </div>
+          <p v-if="!filteredCandidates.length">No matching images.</p>
+        </section>
         <div v-if="!article.content" class="empty-inline">
           Images will be selected automatically after the final SEO & Quality review passes.
         </div>
@@ -422,6 +463,7 @@ onMounted(loadArticle);
                 {{ item.role === "FEATURED" ? "FEATURED IMAGE" : `INLINE ${item.sortOrder + 1}` }}
               </span>
               <strong>{{ item.imageAsset.title }}</strong>
+              <button v-if="article.status === 'READY'" class="secondary-button" :disabled="selectingImages" @click="openImagePicker(item.role, item.sortOrder)">Change Image</button>
               <span>
                 {{ item.imageAsset.width || "?" }}×{{ item.imageAsset.height || "?" }}
                 · P{{ item.imageAsset.priority }}
