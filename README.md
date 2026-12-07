@@ -52,8 +52,9 @@ Vite proxies `/api` and `/health` to `http://localhost:3000`.
 
 ## Production deployment
 
-Use Node.js 22.12.0 or later for both services. Configure the backend build,
-pre-deploy, and start commands in that order.
+Use Node.js 22.16.0 for both Railway services (minimum supported version
+22.12.0). Configure the backend build, pre-deploy, and start commands in that
+order. Set the backend Healthcheck Path to `/health`.
 
 ```sh
 # Build (repository root)
@@ -71,10 +72,28 @@ npm start
 Keep the locked Prisma CLI available in the pre-deploy image. It is a development
 dependency, so a production-only dependency install may omit it. Keep
 `prisma migrate dev`, `prisma migrate reset`, and `npm run db:seed` out of the
-production pipeline. The frontend build runs `npm ci` and `npm run build` from
-`frontend/`. Serve `frontend/dist` with an SPA fallback for routes such as
-`/articles/:id`. Set `VITE_API_URL` at build time for a separate API service,
-or route `/api` to the backend on the same origin. The Vite dev proxy is local only.
+production pipeline.
+
+Set the frontend service root to `frontend/` and define this variable in its
+build environment:
+
+```sh
+VITE_API_URL=https://autoblog-kds.up.railway.app/api
+```
+
+Run `npm ci` and `npm run build` there. The build requires an absolute HTTPS
+backend URL ending in `/api`. Vite embeds it in the bundle, so changing the
+variable requires rebuilding. The browser calls that backend directly.
+The backend's existing CORS policy allows the frontend origin and bearer
+authorization headers.
+
+Serve `frontend/dist` with an SPA fallback for routes such as `/articles/:id`.
+If using the existing Vite preview start command on Railway, run
+`npm run preview -- --port "$PORT" --strictPort`. Preview has no backend proxy
+and accepts the frontend hostname and Railway's `healthcheck.railway.app`.
+Set the frontend Healthcheck Path to `/`, which serves the frontend without a
+backend request. The localhost `/api` and `/health` proxies are used by the
+Vite development server. Smoke-test sign-in separately after building.
 
 In Railway, verify the release branch, service roots, Node version, commands,
 backend `PORT`, `NODE_ENV`, `DATABASE_URL`, `JWT_SECRET`, and `ENCRYPTION_KEY`.

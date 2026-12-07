@@ -78,6 +78,18 @@ describe("authentication endpoints", () => {
     expect(response.body.message).toBe("Missing authorization token");
   });
 
+  it("allows the production frontend to send JSON and bearer headers cross-origin", async () => {
+    const { app } = await import("../app.js");
+    await request(app).options("/api/auth/me")
+      .set("Origin", "https://autoblog-ksd-cms.up.railway.app")
+      .set("Access-Control-Request-Method", "GET")
+      .set("Access-Control-Request-Headers", "authorization,content-type")
+      .expect("Access-Control-Allow-Origin", "*")
+      .expect("Access-Control-Allow-Headers", "authorization,content-type")
+      .expect(204);
+    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+  });
+
   it("revokes every token for the reset account, including pre-version tokens", async () => {
     const previousPassword = "previous-password";
     const newPassword = "replacement-password";
