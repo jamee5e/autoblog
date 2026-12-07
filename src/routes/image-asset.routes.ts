@@ -4,6 +4,7 @@ import {
   autoSelectImagesForArticle,
   getArticleImageCandidates,
   setArticleImage,
+  unlockArticleImage,
   getImageAssets,
   syncImageAssets,
   updateImageAssetItem
@@ -38,3 +39,5 @@ imageAssetRouter.post(
 
 imageAssetRouter.get("/articles/:articleId/candidates", authorizeRoles(UserRole.ADMIN, UserRole.EDITOR), getArticleImageCandidates);
 imageAssetRouter.put("/articles/:articleId/selection", authorizeRoles(UserRole.ADMIN, UserRole.EDITOR), setArticleImage);
+
+imageAssetRouter.patch("/articles/:articleId/images/:imageId/unlock", authorizeRoles(UserRole.ADMIN, UserRole.EDITOR), unlockArticleImage);
