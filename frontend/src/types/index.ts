@@ -218,6 +218,7 @@ export interface ImageAsset {
 }
 
 export interface ArticleImage {
+  manualLocked: boolean;
   id: string;
   role: "FEATURED" | "INLINE";
   sortOrder: number;
