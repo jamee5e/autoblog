@@ -17,7 +17,8 @@ export const useAuthStore = defineStore("auth", () => {
   const token = ref<string | null>(sessionStorage.getItem(authStorage.tokenKey));
   const user = ref<AuthUser | null>(readUser());
   const isAuthenticated = computed(() => Boolean(token.value));
-  const isAdmin = computed(() => user.value?.role === "ADMIN");
+  const isDeveloper = computed(() => user.value?.role === "DEVELOPER");
+  const isAdmin = computed(() => isDeveloper.value || user.value?.role === "ADMIN");
 
   const setSession = (accessToken: string, authUser: AuthUser) => {
     token.value = accessToken;
@@ -51,5 +52,5 @@ export const useAuthStore = defineStore("auth", () => {
     }
   };
 
-  return { token, user, isAuthenticated, isAdmin, login, hydrate, clearSession };
+  return { token, user, isAuthenticated, isAdmin, isDeveloper, login, hydrate, clearSession };
 });
