@@ -4,6 +4,8 @@ import { HttpError } from "../errors/http.error";
 import { requireAuthUser } from "../middlewares/auth.middleware";
 import {
   autoAssignArticleImages,
+  manualAssignArticleImage,
+  listArticleImageCandidates,
   listImageAssets,
   syncImageAssetsFromWordPress,
   updateImageAsset
@@ -125,4 +127,18 @@ export const autoSelectImagesForArticle = async (
     success: true,
     data
   });
+};
+
+export const getArticleImageCandidates = async (req: Request, res: Response): Promise<void> => {
+  const user = requireAuthUser(req);
+  const id = articleIdSchema.parse(req.params.articleId);
+  res.json({ success: true, data: await listArticleImageCandidates(user.companyId, id) });
+};
+export const setArticleImage = async (req: Request, res: Response): Promise<void> => {
+  const user = requireAuthUser(req);
+  const id = articleIdSchema.parse(req.params.articleId);
+  const parsed = z.object({ imageAssetId: z.string().min(1), role: z.enum(["FEATURED", "INLINE"]), sortOrder: z.number().int().min(0).max(3) }).safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, "Invalid manual image payload");
+  const { imageAssetId, role, sortOrder } = parsed.data;
+  res.json({ success: true, data: await manualAssignArticleImage(user.companyId, id, imageAssetId, role, sortOrder) });
 };
