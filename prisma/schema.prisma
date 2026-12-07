@@ -123,6 +123,7 @@ model Company {
 }
 
 model User {
+  active Boolean @default(true)
   id           String   @id @default(cuid())
   companyId    String   @map("company_id")
   name         String
