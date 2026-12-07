@@ -15,6 +15,8 @@ import { topicFocusRouter } from "./routes/topic-focus.routes";
 import { internalLinkRouter } from "./routes/internal-link.routes";
 import { imageAssetRouter } from "./routes/image-asset.routes";
 
+import { userRouter } from "./routes/user.routes";
+
 export const app = express();
 
 app.use(helmet());
@@ -27,6 +29,7 @@ app.use("/assets", express.static(publicDirectory));
 
 app.use("/health", healthRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/users", authenticateRequest, userRouter);
 app.use("/api/websites", authenticateRequest, websiteRouter);
 app.use("/api/companies", authenticateRequest);
 app.use("/api/system-logs", authenticateRequest, systemLogRouter);
