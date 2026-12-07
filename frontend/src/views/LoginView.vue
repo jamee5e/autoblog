@@ -49,17 +49,17 @@ const submit = async () => {
         <div>
           <p class="eyebrow">WELCOME BACK</p>
           <h2>Sign in to KSD Auto Blog</h2>
-          <p class="muted">Use your internal admin or editor account.</p>
+          <p class="muted">Use your internal account.</p>
         </div>
 
         <label>
           Email
-          <input v-model="email" type="email" autocomplete="email" placeholder="admin@ksd.local" required />
+          <input v-model="email" type="email" autocomplete="email" required />
         </label>
 
         <label>
           Password
-          <input v-model="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+          <input v-model="password" type="password" autocomplete="current-password" required />
         </label>
 
         <div v-if="errorMessage" class="alert danger">{{ errorMessage }}</div>
