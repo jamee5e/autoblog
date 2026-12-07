@@ -420,6 +420,7 @@ model ImageAsset {
 }
 
 model ArticleImage {
+  manualLocked Boolean @default(false) @map("manual_locked")
   id           String           @id @default(cuid())
   articleId    String           @map("article_id")
   imageAssetId String           @map("image_asset_id")
