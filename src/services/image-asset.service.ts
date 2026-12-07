@@ -462,8 +462,10 @@ export const autoAssignArticleImages = async (
     return article.images;
   }
 
+  const locked = article.images.filter(item => item.manualLocked);
   const assets = await prisma.imageAsset.findMany({
     where: {
+      id: { notIn: locked.map(item => item.imageAssetId) },
       websiteId: article.websiteId,
       active: true,
       selectionReady: true
@@ -474,7 +476,7 @@ export const autoAssignArticleImages = async (
     if (options?.force) {
       await prisma.articleImage.deleteMany({
         where: {
-          articleId: article.id
+          articleId: article.id, manualLocked: false
         }
       });
     }
@@ -493,7 +495,7 @@ export const autoAssignArticleImages = async (
       }
     });
 
-    return [];
+    return locked;
   }
 
   const articleContext = [
@@ -516,7 +518,7 @@ export const autoAssignArticleImages = async (
     primaryContext,
     true
   );
-  const featured = featuredRanked[0]?.image ?? null;
+  const featured = locked.some(item => item.role === ArticleImageRole.FEATURED) ? null : featuredRanked[0]?.image ?? null;
   let remaining = featured
     ? assets.filter((image) => image.id !== featured.id)
     : [...assets];
@@ -526,9 +528,10 @@ export const autoAssignArticleImages = async (
     Math.min(4, options?.inlineCount ?? 2)
   );
   const headings = extractH2Headings(article.content || "");
-  const inline: ImageAsset[] = [];
+  const inline: { image: ImageAsset; sortOrder: number }[] = [];
 
   for (let index = 0; index < inlineCount; index += 1) {
+    if (locked.some(item => item.role === ArticleImageRole.INLINE && item.sortOrder === index)) continue;
     const preferredHeadingIndex =
       index === 0 ? 1 : 3 + (index - 1) * 2;
     const heading =
@@ -559,7 +562,7 @@ export const autoAssignArticleImages = async (
       continue;
     }
 
-    inline.push(selectedImage);
+    inline.push({ image: selectedImage, sortOrder: index });
     remaining = remaining.filter(
       (image) => image.id !== selectedImage.id
     );
@@ -573,10 +576,10 @@ export const autoAssignArticleImages = async (
           sortOrder: 0
         }]
       : []),
-    ...inline.map((image, index) => ({
+    ...inline.map(({ image, sortOrder }) => ({
       image,
       role: ArticleImageRole.INLINE,
-      sortOrder: index
+      sortOrder
     }))
   ];
 
@@ -593,7 +596,7 @@ export const autoAssignArticleImages = async (
   await prisma.$transaction(async (tx) => {
     await tx.articleImage.deleteMany({
       where: {
-        articleId: article.id
+        articleId: article.id, manualLocked: false
       }
     });
 
@@ -810,7 +813,7 @@ export const manualAssignArticleImage = async (companyId: string, articleId: str
     const existing = await tx.articleImage.findFirst({ where: { articleId, imageAssetId } });
     if (existing && (existing.role !== slot.role || existing.sortOrder !== slot.sortOrder)) throw new HttpError(409, "Image already used in another slot");
     await tx.articleImage.deleteMany({ where: slot });
-    const result = await tx.articleImage.create({ data: { ...slot, imageAssetId, altText: asset.altText || asset.title } });
+    const result = await tx.articleImage.create({ data: { ...slot, imageAssetId, manualLocked: true, altText: asset.altText || asset.title } });
     if (!existing) await tx.imageAsset.update({ where: { id: imageAssetId }, data: { useCount: { increment: 1 }, lastUsedAt: new Date() } });
     return result;
   });
