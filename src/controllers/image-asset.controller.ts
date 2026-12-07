@@ -1,3 +1,4 @@
+import { prisma } from "../config/database";
 import { Request, Response } from "express";
 import { z } from "zod";
 import { HttpError } from "../errors/http.error";
@@ -141,4 +142,14 @@ export const setArticleImage = async (req: Request, res: Response): Promise<void
   if (!parsed.success) throw new HttpError(400, "Invalid manual image payload");
   const { imageAssetId, role, sortOrder } = parsed.data;
   res.json({ success: true, data: await manualAssignArticleImage(user.companyId, id, imageAssetId, role, sortOrder) });
+};
+
+export const unlockArticleImage = async (req: Request, res: Response): Promise<void> => {
+  const user = requireAuthUser(req);
+  const result = await prisma.articleImage.updateMany({
+    where: { id: String(req.params.imageId), articleId: String(req.params.articleId), article: { status: "READY", website: { companyId: user.companyId } } },
+    data: { manualLocked: false }
+  });
+  if (!result.count) throw new HttpError(404, "Editable article image not found");
+  res.json({ success: true });
 };
