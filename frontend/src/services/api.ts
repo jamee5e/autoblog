@@ -3,7 +3,7 @@ import axios from "axios";
 const TOKEN_KEY = "autoblog_jwt";
 
 export const api = axios.create({
-  baseURL: "/api",
+  baseURL: import.meta.env.VITE_API_URL || "/api",
   headers: {
     "Content-Type": "application/json"
   }
